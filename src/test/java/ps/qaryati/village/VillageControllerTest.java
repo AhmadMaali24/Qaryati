@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
-
+import java.util.UUID;
 @SpringBootTest
 @Transactional
 class VillageControllerTest {
@@ -69,5 +69,45 @@ class VillageControllerTest {
 
         mvc.perform(get("/api/v1/villages/{id}", id))
                 .andExpect(status().isNotFound());
+    }
+    
+    @Test
+    void listsMatchingVillagesWithSortingAndPagination() throws Exception {
+        String governorate = "Test-" + UUID.randomUUID();
+        var affiliation = new AdministrativeAffiliation(governorate, null, null);
+
+        VillageEntity hill = new VillageEntity("Olive Hill", null);
+        hill.assignAdministrativeAffiliation(affiliation);
+        villages.saveAndFlush(hill);
+
+        VillageEntity valley = new VillageEntity("Olive Valley", null);
+        valley.assignAdministrativeAffiliation(affiliation);
+        villages.saveAndFlush(valley);
+
+        VillageEntity unrelated = new VillageEntity("Pine Hill", null);
+        unrelated.assignAdministrativeAffiliation(affiliation);
+        villages.saveAndFlush(unrelated);
+
+        villages.saveAndFlush(new VillageEntity("Olive Woods", null));
+        entityManager.clear();
+
+        mvc.perform(get("/api/v1/villages")
+                        .param("q", "olive")
+                        .param("governorate", governorate)
+                        .param("page", "0")
+                        .param("size", "1")
+                        .param("sort", "name,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].currentName").value("Olive Valley"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2));
+    }
+
+    @Test
+    void rejectsInvalidPageSize() throws Exception {
+        mvc.perform(get("/api/v1/villages").param("size", "0"))
+                .andExpect(status().isBadRequest());
     }
 }

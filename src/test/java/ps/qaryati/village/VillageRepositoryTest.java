@@ -10,6 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 @SpringBootTest
 @Transactional
 class VillageRepositoryTest {
@@ -125,6 +128,80 @@ class VillageRepositoryTest {
         assertEquals(origin, result.getNameOrigin());
         assertEquals(affiliation, result.getAdministrativeAffiliation());
         assertEquals(List.of(oldName), result.getAliases());
+    }
+    @Test
+    void listsVillagesByGovernorateInNameOrderAcrossPages() {
+        String governorate = "Test-" + UUID.randomUUID();
+        var affiliation = new AdministrativeAffiliation(governorate, null, null);
+
+        VillageEntity springValley = new VillageEntity("Spring Valley", null);
+        springValley.assignAdministrativeAffiliation(affiliation);
+
+        VillageEntity oliveHill = new VillageEntity("Olive Hill", null);
+        oliveHill.assignAdministrativeAffiliation(affiliation);
+
+        VillageEntity cedarHill = new VillageEntity("Cedar Hill", null);
+        cedarHill.assignAdministrativeAffiliation(
+                new AdministrativeAffiliation("Other-" + governorate, null, null));
+
+        villages.saveAllAndFlush(List.of(springValley, oliveHill, cedarHill));
+        entityManager.clear();
+
+        Sort order = Sort.by("currentName", "id");
+        var firstPage = villages.findByGovernorate(
+                governorate, PageRequest.of(0, 1, order));
+        var secondPage = villages.findByGovernorate(
+                governorate, PageRequest.of(1, 1, order));
+
+        assertEquals(2L, firstPage.getTotalElements());
+        assertEquals(2, firstPage.getTotalPages());
+        assertEquals("Olive Hill", firstPage.getContent().get(0).getCurrentName());
+        assertEquals("Spring Valley", secondPage.getContent().get(0).getCurrentName());
+    }
+    @Test
+    void searchesCurrentEnglishAndAlternativeNamesWithinGovernorate() {
+        String governorate = "Test-" + UUID.randomUUID();
+        var affiliation = new AdministrativeAffiliation(governorate, null, null);
+
+        VillageEntity byCurrentName = new VillageEntity("Olive Hill", null);
+        byCurrentName.assignAdministrativeAffiliation(affiliation);
+
+        VillageEntity byEnglishName = new VillageEntity("عين التين", "Olive Spring");
+        byEnglishName.assignAdministrativeAffiliation(affiliation);
+
+        VillageEntity byAlias = new VillageEntity("Cedar Valley", null);
+        byAlias.assignAdministrativeAffiliation(affiliation);
+
+        VillageEntity outside = new VillageEntity("Olive Valley", null);
+        outside.assignAdministrativeAffiliation(
+                new AdministrativeAffiliation("Other-" + governorate, null, null));
+
+        VillageEntity unrelated = new VillageEntity("Pine Hill", null);
+        unrelated.assignAdministrativeAffiliation(affiliation);
+
+        villages.saveAllAndFlush(List.of(
+                byCurrentName, byEnglishName, byAlias, outside, unrelated));
+
+        aliases.saveAllAndFlush(List.of(
+                new VillageAliasEntity(byAlias, new VillageAlias(
+                        "Old Olive Grove", VillageAlias.Type.FORMER_NAME, "Test map")),
+                new VillageAliasEntity(byAlias, new VillageAlias(
+                        "Olive Ridge", VillageAlias.Type.HISTORICAL_NAME, "Test register"))));
+
+        entityManager.clear();
+
+        var result = villages.search(
+                "oLiVe", governorate, PageRequest.of(0, 10, Sort.by("id")));
+
+        var foundIds = result.getContent().stream()
+                .map(VillageEntity::getId)
+                .toList();
+
+        assertEquals(3L, result.getTotalElements());
+        assertEquals(
+                List.of(byCurrentName.getId(), byEnglishName.getId(), byAlias.getId())
+                        .stream().sorted().toList(),
+                foundIds);
     }
     
 }
