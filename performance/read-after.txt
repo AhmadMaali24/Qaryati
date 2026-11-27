@@ -1,0 +1,37 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 19020   633.996922/s
+    checks_succeeded...: 100.00% 19020 out of 19020
+    checks_failed......: 0.00%   0 out of 19020
+
+    ✓ returns 20 villages out of 100 matches
+
+    HTTP
+    http_req_duration..............: avg=4.48ms min=2.87ms med=4.29ms max=21.39ms p(90)=5.08ms p(95)=5.81ms
+      { expected_response:true }...: avg=4.48ms min=2.87ms med=4.29ms max=21.39ms p(90)=5.08ms p(95)=5.81ms
+    http_req_failed................: 0.00%  0 out of 19020
+    http_reqs......................: 19020  633.996922/s
+
+    EXECUTION
+    iteration_duration.............: avg=4.71ms min=3ms    med=4.49ms max=22.57ms p(90)=5.38ms p(95)=6.15ms
+    iterations.....................: 19020  633.996922/s
+    vus............................: 3      min=3          max=3
+    vus_max........................: 3      min=3          max=3
+
+    NETWORK
+    data_received..................: 30 MB  995 kB/s
+    data_sent......................: 2.3 MB 76 kB/s
+
+
+
