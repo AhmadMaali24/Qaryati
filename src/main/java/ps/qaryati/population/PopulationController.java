@@ -1,11 +1,19 @@
 package ps.qaryati.population;
 
+import java.util.NoSuchElementException;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
+@RequestMapping("/api/v1/villages/{id}/population")
 public class PopulationController {
 
     private final PopulationService population;
@@ -14,8 +22,38 @@ public class PopulationController {
         this.population = population;
     }
 
-    @GetMapping("/api/v1/villages/{id}/population")
-    public ResponseEntity<VillagePopulationHistory> history(@PathVariable("id") long villageId) {
+    @GetMapping
+    public ResponseEntity<VillagePopulationHistory> history(
+            @PathVariable("id") long villageId) {
         return ResponseEntity.of(population.history(villageId));
     }
+
+    @PostMapping
+    public ResponseEntity<CreatedRecord> add(
+            @PathVariable("id") long villageId,
+            @RequestBody CreateRecord request) {
+
+        if (request.population() == null || request.referenceYear() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Population and reference year are required.");
+        }
+
+        try {
+            PopulationRecord record = new PopulationRecord(
+                    request.population(), request.referenceYear(), request.source());
+
+            long recordId = population.add(villageId, record);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(new CreatedRecord(recordId, villageId));
+
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        } catch (NoSuchElementException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
+    }
+
+    public record CreateRecord(Integer population, Integer referenceYear, String source) {}
+
+    public record CreatedRecord(long id, long villageId) {}
 }

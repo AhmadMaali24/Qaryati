@@ -12,9 +12,13 @@ public class PopulationService {
     private final VillageRepository villages;
     private final PopulationRepository entries;
 
-    public PopulationService(VillageRepository villages, PopulationRepository entries) {
+    private final PopulationAudit audit;
+
+    public PopulationService(VillageRepository villages, PopulationRepository entries,
+                             PopulationAudit audit) {
         this.villages = villages;
         this.entries = entries;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -31,13 +35,19 @@ public class PopulationService {
     public long add(long villageId, PopulationRecord record) {
         var village = villages.findById(villageId)
                 .orElseThrow(() -> new NoSuchElementException("Village not found."));
-        return entries.saveAndFlush(new PopulationEntry(village, record)).getId();
+        var saved = entries.saveAndFlush(new PopulationEntry(village, record));
+        audit.append(saved, null, record.population());
+        return saved.getId();
     }
 
     @Transactional
     public void revisePopulation(long villageId, long entryId, int value) {
         var entry = entries.findByIdAndVillage_Id(entryId, villageId)
                 .orElseThrow(() -> new NoSuchElementException("Population record not found for village."));
+        int previous = entry.toRecord().population();
         entry.revisePopulation(value);
+        if (previous != value) {
+            audit.append(entry, previous, value);
+        }
     }
 }
