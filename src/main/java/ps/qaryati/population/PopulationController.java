@@ -1,5 +1,7 @@
 package ps.qaryati.population;
 
+import ps.qaryati.api.ApiResponses;
+
 import java.util.Map;
 import java.util.NoSuchElementException;
 
@@ -28,7 +30,7 @@ public class PopulationController {
     @GetMapping
     public ResponseEntity<VillagePopulationHistory> history(
             @PathVariable("id") long villageId) {
-        return ResponseEntity.of(population.history(villageId));
+        return ApiResponses.found(population.history(villageId), "Population history was not found for this village.");
     }
 
     @PostMapping

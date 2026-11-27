@@ -1,5 +1,7 @@
 package ps.qaryati.village;
 
+import ps.qaryati.api.ApiResponses;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,7 +24,7 @@ public class VillageController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Village> findById(@PathVariable("id") long id) {
-        return ResponseEntity.of(villageService.findById(id));
+        return ApiResponses.found(villageService.findById(id), "Village was not found.");
         
     }
     @GetMapping
