@@ -1,5 +1,7 @@
 package ps.qaryati.geography;
 
+import ps.qaryati.api.ApiResponses;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,6 +17,6 @@ public class GeographyController {
 
     @GetMapping("/api/v1/villages/{id}/geography")
     public ResponseEntity<GeographyDetails> find(@PathVariable("id") long villageId) {
-        return ResponseEntity.of(geography.findByVillageId(villageId));
+        return ApiResponses.found(geography.findByVillageId(villageId), "Geography was not found for this village.");
     }
 }

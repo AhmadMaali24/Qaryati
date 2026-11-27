@@ -1,5 +1,7 @@
 package ps.qaryati.elevation;
 
+import ps.qaryati.api.ApiResponses;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -23,10 +25,10 @@ public class ElevationController {
 
     @GetMapping("/api/v1/villages/{id}/elevation")
     public ResponseEntity<Result> get(@PathVariable("id") long id) {
-        return ResponseEntity.of(geography.coordinates(id).map(point -> {
+        return ApiResponses.found(geography.coordinates(id).map(point -> {
             var reading = elevation.get(point);
             return new Result(id, reading.meters(), reading.source());
-        }));
+        }), "No coordinates are available for this village.");
     }
 
     @ExceptionHandler(ElevationFailure.class)
