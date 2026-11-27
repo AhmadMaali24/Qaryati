@@ -26,6 +26,8 @@ public class SecurityConfig {
                         "/api/v1/villages/{id}/population",
                         "/api/v1/villages/{id}/heritage",
                         "/api/v1/villages/{id}/community").permitAll()
+                .requestMatchers(HttpMethod.PATCH,
+                        "/api/v1/villages/{id}/population/{recordId}").hasRole("EDITOR")
                 .requestMatchers(HttpMethod.POST,
                         "/api/v1/villages/{id}/population").hasRole("EDITOR")
 		.requestMatchers(HttpMethod.GET, 				"/api/v1/auth/csrf").authenticated()
