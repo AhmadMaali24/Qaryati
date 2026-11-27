@@ -1,0 +1,11 @@
+.git
+target
+.metadata
+.settings
+.project
+.classpath
+docs
+.env
+**/.env
+**/*.patch
+**/*.zip

@@ -1,0 +1,49 @@
+name: qaryati-local
+services:
+  db:
+    build:
+      context: .
+      dockerfile: docker/mysql/Dockerfile
+    environment:
+      MYSQL_DATABASE: qaryati
+      MYSQL_USER: qaryati_app
+      MYSQL_PASSWORD: ${QARYATI_COMPOSE_DB_PASSWORD:?Generate docker/.env first}
+      MYSQL_ROOT_PASSWORD: ${QARYATI_COMPOSE_ROOT_PASSWORD:?Generate docker/.env first}
+      MYSQL_ROOT_HOST: localhost
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 --connect-timeout=3
+          -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e 'SELECT id FROM population_audit LIMIT 0' >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 30s
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/qaryati?sslMode=REQUIRED
+      SPRING_DATASOURCE_USERNAME: qaryati_app
+      SPRING_DATASOURCE_PASSWORD: ${QARYATI_COMPOSE_DB_PASSWORD:?Generate docker/.env first}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: "8080"
+    ports:
+      - "127.0.0.1:8082:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/villages?size=1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+volumes:
+  mysql-data:
