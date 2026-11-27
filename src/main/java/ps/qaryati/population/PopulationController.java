@@ -1,10 +1,13 @@
 package ps.qaryati.population;
 
+import java.util.Map;
 import java.util.NoSuchElementException;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -51,6 +54,29 @@ public class PopulationController {
         } catch (NoSuchElementException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
+    }
+
+    @PatchMapping("/{recordId}")
+    public ResponseEntity<Void> correctPopulation(
+            @PathVariable("id") long villageId,
+            @PathVariable("recordId") long recordId,
+            @RequestBody Map<String, Object> changes) {
+        if (changes.size() != 1 || !(changes.get("population") instanceof Integer value)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Provide only population as a whole number within the integer range.");
+        }
+        if (value < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Population cannot be negative.");
+        }
+        try {
+            population.revisePopulation(villageId, recordId, value);
+        } catch (NoSuchElementException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        } catch (OptimisticLockingFailureException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The record was updated concurrently. Read it again before retrying.", ex);
+        }
+        return ResponseEntity.noContent().build();
     }
 
     public record CreateRecord(Integer population, Integer referenceYear, String source) {}
