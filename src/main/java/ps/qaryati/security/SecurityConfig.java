@@ -23,6 +23,7 @@ public class SecurityConfig {
                         "/api/v1/villages",
                         "/api/v1/villages/{id}",
                         "/api/v1/villages/{id}/geography",
+                        "/api/v1/villages/{id}/elevation",
                         "/api/v1/villages/{id}/population",
                         "/api/v1/villages/{id}/heritage",
                         "/api/v1/villages/{id}/community").permitAll()
