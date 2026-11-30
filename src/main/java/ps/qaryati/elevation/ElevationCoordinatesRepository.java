@@ -7,9 +7,11 @@ import org.springframework.data.repository.query.Param;
 import ps.qaryati.geography.VillageGeography;
 
 interface ElevationCoordinatesRepository extends Repository<VillageGeography, Long> {
-    @Query("""
-            select new ps.qaryati.elevation.Coordinates(g.latitude, g.longitude)
-            from VillageGeography g where g.id = :id
-            """)
+
+    @Query(value = """
+            SELECT latitude, longitude
+            FROM village_geography
+            WHERE village_id = :id
+            """, nativeQuery = true)
     Optional<Coordinates> coordinates(@Param("id") long villageId);
 }
