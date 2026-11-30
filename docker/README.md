@@ -63,7 +63,7 @@ docker compose --env-file docker/.env exec -T db cat /var/lib/mysql/auto.cnf
 
 The named volume holds the database. Ordinary `down` retains it. To inspect a startup failure
 run `docker compose --env-file docker/.env logs --tail=100 db app`. For a new deployment the
-MySQL image runs the project's V1 through V7 SQL scripts and then applies table-specific grants.
+MySQL image runs the project's V1 through V8 SQL scripts and then applies table-specific grants.
 The official image's initialization only runs for a fresh MySQL data directory. For an existing
 volume, apply later migrations and any new grants deliberately before deploying a version that
 depends on them. Rebuilding images alone does not upgrade an existing schema.
