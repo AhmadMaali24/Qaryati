@@ -1,0 +1,1067 @@
+openapi: 3.1.0
+info:
+  title: Qaryati Village API
+  version: 1.0.0
+  description: |-
+    Read village identity, geography, population, heritage and community information. Examples use illustrative village data. IDs depend on the local database.
+
+    ### Try a population write in Apidog
+    1. Send GET /villages and choose an existing village ID from items. The Docker database can start empty.
+    2. Enable HTTP Basic for GET /auth/csrf and supply the editor account credentials. Keep the returned session cookie in the client's cookie jar.
+    3. Send POST /villages/{id}/population to the same server with the same Basic credentials and cookie. Add the header named by headerName (normally X-CSRF-TOKEN), using token as its value. Send the example JSON body and save id from the 201 response.
+    4. Send PATCH /villages/{id}/population/{recordId} with the same credentials, cookie and header. Supply the new count as a JSON integer. A successful correction returns 204.
+    5. Read GET /villages/{id}/population to verify the stored count. Use a fresh CSRF session if the old one expires.
+
+    Controller errors use application/problem+json. Authentication and authorization can be handled before the controller; inspect HTTP status for 401 and 403.
+servers:
+- url: http://127.0.0.1:8082/api/v1
+  description: Local Docker Compose
+- url: http://127.0.0.1:8081/api/v1
+  description: Local development when configured on port 8081
+tags:
+- name: Villages
+- name: Geography
+- name: Population
+- name: Heritage
+- name: Community
+- name: Authentication
+security: []
+paths:
+  /villages:
+    get:
+      operationId: listVillages
+      tags:
+      - Villages
+      summary: Search villages
+      description: Use q and governorate together to narrow results. Blank filters are ignored. ID ascending
+        breaks name ties. The offset (page × size) must fit in a signed 32-bit integer.
+      responses:
+        '200':
+          description: Page of matching villages. An empty page has an empty items array.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillagePage'
+              example:
+                items:
+                - id: 1
+                  currentName: Olive Hill
+                  englishName: Olive Hill Village
+                page: 0
+                size: 20
+                totalItems: 1
+                totalPages: 1
+        '400':
+          description: Invalid page, size, sort, or offset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 400
+                title: Bad Request
+                detail: Parameter 'page' must be an integer.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: Case-insensitive literal substring of the current name, English name or an alias.
+      - name: governorate
+        in: query
+        schema:
+          type: string
+        description: Exact governorate filter after trimming.
+      - name: page
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+        description: Zero-based page.
+      - name: size
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          minimum: 1
+          maximum: 100
+        description: Items per page.
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - name,asc
+          - name,desc
+          default: name,asc
+        description: Sort by current name.
+  /villages/{id}:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getVillage
+      tags:
+      - Villages
+      summary: Read village identity
+      description: Returns the names, name origin and administrative affiliation recorded for one village.
+        Undocumented optional details may be null.
+      responses:
+        '200':
+          description: Read village identity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Village'
+              example:
+                id: 1
+                currentName: Olive Hill
+                englishName: Olive Hill Village
+                aliases:
+                - name: Old Olive Hill
+                  type: FORMER_NAME
+                  source: Test register
+                nameOrigin: null
+                administrativeAffiliation:
+                  governorate: North
+                  authorityType: null
+                  authorityName: null
+        '400':
+          description: A path parameter could not be converted to a whole number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 400
+                title: Bad Request
+                detail: Parameter 'id' must be an integer.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '404':
+          description: Village was not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 404
+                title: Not Found
+                detail: Village was not found.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+  /villages/{id}/geography:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getGeography
+      tags:
+      - Geography
+      summary: Read village geography
+      description: Coordinates are in degrees, with up to six decimal places. Nearby places retain their
+        stored order. A village without a geography record returns 404.
+      responses:
+        '200':
+          description: Read village geography.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Geography'
+              example:
+                villageId: 1
+                latitude: 32.125
+                longitude: 35.25
+                locationDescription: West of Test City
+                governorate: North
+                nearbyPlaces:
+                - name: Test City
+                  kind: CITY
+        '400':
+          description: A path parameter could not be converted to a whole number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 400
+                title: Bad Request
+                detail: Parameter 'id' must be an integer.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '404':
+          description: Geography was not found for this village.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 404
+                title: Not Found
+                detail: Geography was not found for this village.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+  /villages/{id}/elevation:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getElevation
+      tags:
+      - Geography
+      summary: Look up elevation
+      description: Uses stored coordinates and caches successful readings for 24 hours per application
+        instance. The 404 response also covers an existing village without coordinates.
+      responses:
+        '200':
+          description: Look up elevation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Elevation'
+              example:
+                villageId: 1
+                elevationMeters: 621.0
+                source: Open-Meteo; Copernicus DEM GLO-90
+        '400':
+          description: A path parameter could not be converted to a whole number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 400
+                title: Bad Request
+                detail: Parameter 'id' must be an integer.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '404':
+          description: No coordinates are available for this village.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 404
+                title: Not Found
+                detail: No coordinates are available for this village.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '502':
+          description: Elevation provider returned invalid data.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 502
+                title: Bad Gateway
+                detail: Elevation provider returned invalid data.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '503':
+          description: Provider unavailable or local request budget exhausted. Observe Retry-After when
+            present.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 503
+                title: Service Unavailable
+                detail: Elevation lookup is temporarily rate limited.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+          headers:
+            Retry-After:
+              description: Optional delay in seconds before retrying.
+              schema:
+                type: integer
+                format: int64
+                minimum: 0
+        '504':
+          description: Elevation provider timed out.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 504
+                title: Gateway Timeout
+                detail: Elevation provider timed out.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+  /villages/{id}/population:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getPopulationHistory
+      tags:
+      - Population
+      summary: Read population history
+      description: Rows are ordered by reference year, source and ID. Existing villages with no entries
+        return an empty records array. Keep the ID from POST for corrections; history entries expose the
+        count, year and source.
+      responses:
+        '200':
+          description: Read population history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PopulationHistory'
+              example:
+                villageId: 1
+                records:
+                - population: 1250
+                  referenceYear: 2020
+                  source: Test census
+        '400':
+          description: A path parameter could not be converted to a whole number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 400
+                title: Bad Request
+                detail: Parameter 'id' must be an integer.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '404':
+          description: Population history was not found for this village.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 404
+                title: Not Found
+                detail: Population history was not found for this village.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+    post:
+      operationId: createPopulationRecord
+      tags:
+      - Population
+      summary: Create a population record
+      description: Requires ROLE_EDITOR. The year and source identify evidence within the village. Use
+        a distinct source for another estimate in the same year. Duplicate village/year/source violates
+        a database uniqueness constraint; the controller does not map that case to a documented conflict
+        status. Creation and audit are committed together.
+      responses:
+        '201':
+          description: Record created. Save its id for subsequent corrections.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedRecord'
+              example:
+                id: 42
+                villageId: 1
+        '400':
+          description: Invalid JSON, invalid IDs, missing fields, invalid count/year or invalid source.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 400
+                title: Bad Request
+                detail: Population cannot be negative.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '401':
+          description: HTTP Basic authentication is required or the supplied credentials were rejected.
+            Security-filter response body may vary.
+        '403':
+          description: The authenticated user lacks ROLE_EDITOR, or CSRF validation failed (missing or
+            expired token, missing cookie, or a different session). Body may vary.
+        '404':
+          description: Village not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 404
+                title: Not Found
+                detail: Village not found.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+      security:
+      - BasicAuth: []
+        SessionCookie: []
+        CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PopulationRecord'
+            example:
+              population: 1250
+              referenceYear: 2020
+              source: Test census
+  /villages/{id}/heritage:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getHeritage
+      tags:
+      - Heritage
+      summary: Read village history and heritage
+      description: Timeline entries are ordered by year, with undated events last. An existing village
+        can return a null overview and empty collections.
+      responses:
+        '200':
+          description: Read village history and heritage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Heritage'
+              example:
+                villageId: 1
+                overview:
+                  text: Village overview
+                  source: Register A
+                timeline:
+                - kind: HISTORICAL_EVENT
+                  title: Earlier settlement
+                  description: Example settlement record
+                  year: 1900
+                  source: Register B
+                landmarks:
+                - kind: SPRING
+                  title: Village spring
+                  description: Freshwater spring
+                  year: null
+                  source: null
+                traditions:
+                - kind: CRAFT
+                  title: Pottery
+                  description: Traditional craft
+                  year: null
+                  source: Interview
+        '400':
+          description: A path parameter could not be converted to a whole number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 400
+                title: Bad Request
+                detail: Parameter 'id' must be an integer.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '404':
+          description: Heritage information was not found for this village.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 404
+                title: Not Found
+                detail: Heritage information was not found for this village.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+  /villages/{id}/community:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getCommunity
+      tags:
+      - Community
+      summary: Read agriculture, economy and facilities
+      description: Entries are grouped by type and ordered by name within each list. An existing village
+        can return three empty lists.
+      responses:
+        '200':
+          description: Read agriculture, economy and facilities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Community'
+              example:
+                villageId: 1
+                agriculture:
+                - type: CROP
+                  name: Figs
+                  description: Test orchard
+                  source: Farm survey
+                localEconomy:
+                - type: CRAFT
+                  name: Pottery
+                  description: null
+                  source: null
+                facilities:
+                - type: LIBRARY
+                  name: Village library
+                  description: null
+                  source: null
+        '400':
+          description: A path parameter could not be converted to a whole number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 400
+                title: Bad Request
+                detail: Parameter 'id' must be an integer.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '404':
+          description: Community information was not found for this village.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 404
+                title: Not Found
+                detail: Community information was not found for this village.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+  /auth/csrf:
+    get:
+      operationId: getCsrfSession
+      tags:
+      - Authentication
+      summary: Get a session CSRF token
+      description: Authenticate with HTTP Basic. Read headerName and token from the response, and keep
+        the session cookie for subsequent write requests.
+      responses:
+        '200':
+          description: Authenticated username and a token bound to the session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfSession'
+              example:
+                username: editor
+                headerName: X-CSRF-TOKEN
+                token: example-only-replace-with-returned-token
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: A new session may set JSESSIONID. Preserve it for the write request.
+        '401':
+          description: HTTP Basic authentication is required or the supplied credentials were rejected.
+            Security-filter response body may vary.
+      security:
+      - BasicAuth: []
+  /villages/{id}/population/{recordId}:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    - $ref: '#/components/parameters/recordId'
+    patch:
+      operationId: correctPopulation
+      tags:
+      - Population
+      summary: Correct a population count
+      description: Requires ROLE_EDITOR. Only population can be changed. A changed value creates an audit
+        entry. Repeating the current value succeeds without an additional correction event.
+      responses:
+        '204':
+          description: Correction accepted. The response has no body.
+        '400':
+          description: Invalid ID, malformed JSON, extra field or invalid population value.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 400
+                title: Bad Request
+                detail: Provide only population as a whole number within the integer range.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '401':
+          description: HTTP Basic authentication is required or the supplied credentials were rejected.
+            Security-filter response body may vary.
+        '403':
+          description: The authenticated user lacks ROLE_EDITOR, or CSRF validation failed (missing or
+            expired token, missing cookie, or a different session). Body may vary.
+        '404':
+          description: Population record not found for village.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 404
+                title: Not Found
+                detail: Population record not found for village.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+        '409':
+          description: The record was updated concurrently. Read it again before retrying.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 409
+                title: Conflict
+                detail: The record was updated concurrently. Read it again before retrying.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+      security:
+      - BasicAuth: []
+        SessionCookie: []
+        CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PopulationCorrection'
+            example:
+              population: 1260
+components:
+  securitySchemes:
+    BasicAuth:
+      type: http
+      scheme: basic
+      description: Supply application user credentials.
+    CsrfToken:
+      type: apiKey
+      name: X-CSRF-TOKEN
+      in: header
+      description: Use the token from GET /auth/csrf. The response identifies the header name.
+    SessionCookie:
+      type: apiKey
+      name: JSESSIONID
+      in: cookie
+      description: Retain the session cookie from the CSRF request in the same cookie jar.
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Village ID.
+    recordId:
+      name: recordId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Population entry ID returned by the create operation.
+  schemas:
+    Alias:
+      type: object
+      required:
+      - name
+      - type
+      - source
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - ALTERNATIVE_SPELLING
+          - TRANSLITERATION
+          - FORMER_NAME
+          - HISTORICAL_NAME
+        source:
+          anyOf:
+          - type: string
+          - type: 'null'
+    NameOrigin:
+      type: object
+      required:
+      - explanation
+      - source
+      properties:
+        explanation:
+          type: string
+        source:
+          type: string
+    Affiliation:
+      type: object
+      required:
+      - governorate
+      - authorityType
+      - authorityName
+      properties:
+        governorate:
+          type: string
+        authorityType:
+          anyOf:
+          - type: string
+            enum:
+            - VILLAGE_COUNCIL
+            - MUNICIPALITY
+          - type: 'null'
+        authorityName:
+          anyOf:
+          - type: string
+          - type: 'null'
+      description: Local authority type and name are supplied together. A governorate can be documented
+        on its own.
+    VillageSummary:
+      type: object
+      required:
+      - id
+      - currentName
+      - englishName
+      properties:
+        id:
+          type: integer
+          format: int64
+        currentName:
+          type: string
+        englishName:
+          anyOf:
+          - type: string
+          - type: 'null'
+    Village:
+      type: object
+      required:
+      - id
+      - currentName
+      - englishName
+      - aliases
+      - nameOrigin
+      - administrativeAffiliation
+      properties:
+        id:
+          type: integer
+          format: int64
+        currentName:
+          type: string
+        englishName:
+          anyOf:
+          - type: string
+          - type: 'null'
+        aliases:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alias'
+        nameOrigin:
+          anyOf:
+          - $ref: '#/components/schemas/NameOrigin'
+          - type: 'null'
+        administrativeAffiliation:
+          anyOf:
+          - $ref: '#/components/schemas/Affiliation'
+          - type: 'null'
+    VillagePage:
+      type: object
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/VillageSummary'
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        totalItems:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          format: int32
+          minimum: 0
+    NearbyPlace:
+      type: object
+      required:
+      - name
+      - kind
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        kind:
+          type: string
+          enum:
+          - VILLAGE
+          - CITY
+    Geography:
+      type: object
+      required:
+      - villageId
+      - latitude
+      - longitude
+      - locationDescription
+      - governorate
+      - nearbyPlaces
+      properties:
+        villageId:
+          type: integer
+          format: int64
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        locationDescription:
+          type: string
+          maxLength: 1000
+        governorate:
+          anyOf:
+          - type: string
+          - type: 'null'
+        nearbyPlaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/NearbyPlace'
+    Elevation:
+      type: object
+      required:
+      - villageId
+      - elevationMeters
+      - source
+      properties:
+        villageId:
+          type: integer
+          format: int64
+        elevationMeters:
+          type: number
+          format: double
+        source:
+          type: string
+    PopulationRecord:
+      type: object
+      required:
+      - population
+      - referenceYear
+      - source
+      properties:
+        population:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+        referenceYear:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        source:
+          type: string
+          minLength: 1
+          maxLength: 512
+          pattern: \S
+          description: A nonblank source reference. Leading and trailing whitespace is stripped before
+            storage.
+    PopulationHistory:
+      type: object
+      required:
+      - villageId
+      - records
+      properties:
+        villageId:
+          type: integer
+          format: int64
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/PopulationRecord'
+    CreatedRecord:
+      type: object
+      required:
+      - id
+      - villageId
+      properties:
+        id:
+          type: integer
+          format: int64
+        villageId:
+          type: integer
+          format: int64
+    PopulationCorrection:
+      type: object
+      required:
+      - population
+      properties:
+        population:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+      additionalProperties: false
+      description: Send exactly one JSON integer field. Decimal notation and numeric strings are rejected.
+    HistoryOverview:
+      type: object
+      required:
+      - text
+      - source
+      properties:
+        text:
+          type: string
+          maxLength: 12000
+        source:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+    HeritageItem:
+      type: object
+      required:
+      - kind
+      - title
+      - description
+      - year
+      - source
+      properties:
+        kind:
+          type: string
+          enum:
+          - HISTORICAL_EVENT
+          - HERITAGE_SITE
+          - ARCHAEOLOGICAL_SITE
+          - TRADITIONAL_BUILDING
+          - SPRING
+          - RELIGIOUS_SITE
+          - VIEWPOINT
+          - OTHER_LANDMARK
+          - CRAFT
+          - FOOD
+          - AGRICULTURAL_TRADITION
+          - OTHER_TRADITION
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 12000
+        year:
+          anyOf:
+          - type: integer
+            format: int32
+            not:
+              const: 0
+          - type: 'null'
+          description: Historical events may have a nonzero year. Other entries have a null year.
+        source:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+    Heritage:
+      type: object
+      required:
+      - villageId
+      - overview
+      - timeline
+      - landmarks
+      - traditions
+      properties:
+        villageId:
+          type: integer
+          format: int64
+        overview:
+          anyOf:
+          - $ref: '#/components/schemas/HistoryOverview'
+          - type: 'null'
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/HeritageItem'
+        landmarks:
+          type: array
+          items:
+            $ref: '#/components/schemas/HeritageItem'
+        traditions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HeritageItem'
+    CommunityEntry:
+      type: object
+      required:
+      - type
+      - name
+      - description
+      - source
+      properties:
+        type:
+          type: string
+          enum:
+          - CROP
+          - AGRICULTURAL_PRODUCT
+          - CRAFT
+          - INDUSTRY
+          - OTHER_ECONOMIC_ACTIVITY
+          - SCHOOL
+          - CLINIC
+          - LIBRARY
+          - COMMUNITY_CENTER
+          - PARK
+          - SPORTS_FACILITY
+          - OTHER_PUBLIC_FACILITY
+        name:
+          type: string
+          maxLength: 200
+        description:
+          anyOf:
+          - type: string
+            maxLength: 12000
+          - type: 'null'
+        source:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+    Community:
+      type: object
+      required:
+      - villageId
+      - agriculture
+      - localEconomy
+      - facilities
+      properties:
+        villageId:
+          type: integer
+          format: int64
+        agriculture:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommunityEntry'
+        localEconomy:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommunityEntry'
+        facilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommunityEntry'
+    CsrfSession:
+      type: object
+      required:
+      - username
+      - headerName
+      - token
+      properties:
+        username:
+          type: string
+        headerName:
+          type: string
+        token:
+          type: string
+    Problem:
+      type: object
+      required:
+      - title
+      - status
+      - detail
+      - instance
+      properties:
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        type:
+          type: string
+          format: uri-reference
