@@ -1,5 +1,7 @@
 package ps.qaryati.security;
-
+import java.util.List;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,6 +54,14 @@ public class SecurityConfig {
                         response, HttpStatus.FORBIDDEN, failure instanceof CsrfException
                                 ? "A valid CSRF token is required."
                                 : "You do not have permission to perform this operation.")));
+CorsConfiguration swaggerCors = new CorsConfiguration();
+swaggerCors.setAllowedOrigins(List.of("http://127.0.0.1:8083"));
+swaggerCors.setAllowedMethods(List.of("GET"));
+swaggerCors.setAllowedHeaders(List.of("Accept"));
+
+UrlBasedCorsConfigurationSource corsSource = new UrlBasedCorsConfigurationSource();
+corsSource.registerCorsConfiguration("/api/v1/villages", swaggerCors);
+http.cors(cors -> cors.configurationSource(corsSource));
         return http.build();
     }
 
