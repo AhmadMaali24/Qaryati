@@ -59,9 +59,9 @@ swaggerCors.setAllowedOrigins(List.of("http://127.0.0.1:8083"));
 swaggerCors.setAllowedMethods(List.of("GET"));
 swaggerCors.setAllowedHeaders(List.of("Accept"));
 
-UrlBasedCorsConfigurationSource corsSource = new UrlBasedCorsConfigurationSource();
-corsSource.registerCorsConfiguration("/api/v1/villages", swaggerCors);
-http.cors(cors -> cors.configurationSource(corsSource));
+        UrlBasedCorsConfigurationSource corsSource = new 	UrlBasedCorsConfigurationSource();
+	corsSource.registerCorsConfiguration("/api/v1/villages", 	swaggerCors);
+	http.cors(cors -> cors.configurationSource(corsSource));
         return http.build();
     }
 
