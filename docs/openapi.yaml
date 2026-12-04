@@ -12,7 +12,7 @@ info:
     4. Send PATCH /villages/{id}/population/{recordId} with the same credentials, cookie and header. Supply the new count as a JSON integer. A successful correction returns 204.
     5. Read GET /villages/{id}/population to verify the stored count. Use a fresh CSRF session if the old one expires.
 
-    Controller errors use application/problem+json. Authentication and authorization can be handled before the controller; inspect HTTP status for 401 and 403.
+    Controller errors and authentication, authorization, and CSRF failures use application/problem+json.
 servers:
 - url: http://127.0.0.1:8082/api/v1
   description: Local Docker Compose
@@ -361,10 +361,39 @@ paths:
                 instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
         '401':
           description: HTTP Basic authentication is required or the supplied credentials were rejected.
-            Security-filter response body may vary.
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Basic realm="Realm"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 401
+                title: Unauthorized
+                detail: Valid HTTP Basic credentials are required.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
         '403':
-          description: The authenticated user lacks ROLE_EDITOR, or CSRF validation failed (missing or
-            expired token, missing cookie, or a different session). Body may vary.
+          description: The user lacks ROLE_EDITOR, or CSRF validation failed before the controller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                insufficientRole:
+                  value:
+                    status: 403
+                    title: Forbidden
+                    detail: You do not have permission to perform this operation.
+                    instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+                invalidCsrf:
+                  value:
+                    status: 403
+                    title: Forbidden
+                    detail: A valid CSRF token is required.
+                    instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
         '404':
           description: Village not found.
           content:
@@ -534,7 +563,20 @@ paths:
               description: A new session may set JSESSIONID. Preserve it for the write request.
         '401':
           description: HTTP Basic authentication is required or the supplied credentials were rejected.
-            Security-filter response body may vary.
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Basic realm="Realm"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 401
+                title: Unauthorized
+                detail: Valid HTTP Basic credentials are required.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
       security:
       - BasicAuth: []
   /villages/{id}/population/{recordId}:
@@ -564,10 +606,39 @@ paths:
                 instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
         '401':
           description: HTTP Basic authentication is required or the supplied credentials were rejected.
-            Security-filter response body may vary.
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Basic realm="Realm"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                status: 401
+                title: Unauthorized
+                detail: Valid HTTP Basic credentials are required.
+                instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
         '403':
-          description: The authenticated user lacks ROLE_EDITOR, or CSRF validation failed (missing or
-            expired token, missing cookie, or a different session). Body may vary.
+          description: The user lacks ROLE_EDITOR, or CSRF validation failed before the controller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                insufficientRole:
+                  value:
+                    status: 403
+                    title: Forbidden
+                    detail: You do not have permission to perform this operation.
+                    instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
+                invalidCsrf:
+                  value:
+                    status: 403
+                    title: Forbidden
+                    detail: A valid CSRF token is required.
+                    instance: urn:uuid:4e43233e-e668-4d67-b232-586be346ca1d
         '404':
           description: Population record not found for village.
           content:

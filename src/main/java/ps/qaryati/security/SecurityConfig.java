@@ -3,10 +3,14 @@ package ps.qaryati.security;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.csrf.CsrfException;
+import tools.jackson.databind.ObjectMapper;
 import javax.sql.DataSource;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.JdbcUserDetailsManager;
@@ -16,7 +20,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
+    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper mapper) throws Exception {
+        var problems = new SecurityProblems(mapper);
+        AuthenticationEntryPoint unauthorized = (request, response, failure) -> {
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"Realm\"");
+            problems.write(response, HttpStatus.UNAUTHORIZED, "Valid HTTP Basic credentials are required.");
+        };
+
         http.authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.GET,
@@ -35,7 +45,13 @@ public class SecurityConfig {
 
                 .anyRequest().denyAll());
 
-        http.httpBasic(Customizer.withDefaults());
+        http.httpBasic(basic -> basic.authenticationEntryPoint(unauthorized));
+        http.exceptionHandling(errors -> errors
+                .authenticationEntryPoint(unauthorized)
+                .accessDeniedHandler((request, response, failure) -> problems.write(
+                        response, HttpStatus.FORBIDDEN, failure instanceof CsrfException
+                                ? "A valid CSRF token is required."
+                                : "You do not have permission to perform this operation.")));
         return http.build();
     }
 
